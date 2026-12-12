@@ -144,7 +144,7 @@ if SpellBookFrame then
     end
 
     local tabWatcher = CreateFrame("Frame")
-    for _, event in ipairs({"SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "UNIT_PET"}) do
+    for _, event in ipairs({"SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB", "UNIT_PET"}) do
         TrainerSpells:RegisterEvent(tabWatcher, event)
     end
 

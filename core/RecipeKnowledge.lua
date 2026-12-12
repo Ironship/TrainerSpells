@@ -369,7 +369,7 @@ local function ScheduleOpenProfessionSync()
     end
 end
 
-for _, event in ipairs({"PLAYER_LOGIN", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "LEARNED_SPELL_IN_TAB", "PLAYER_LOGOUT", "NEW_RECIPE_LEARNED"}) do
+for _, event in ipairs({"PLAYER_LOGIN", "SKILL_LINES_CHANGED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB", "PLAYER_LOGOUT", "NEW_RECIPE_LEARNED"}) do
     TrainerSpells:RegisterEvent(eventFrame, event)
 end
 
@@ -382,7 +382,7 @@ eventFrame:SetScript("OnEvent", function(_, event, arg1)
         end
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" then
         ScheduleOpenProfessionSync()
-    elseif event == "NEW_RECIPE_LEARNED" or event == "LEARNED_SPELL_IN_TAB" then
+    elseif event == "NEW_RECIPE_LEARNED" or event == "LEARNED_SPELL_IN_SKILL_LINE" or event == "LEARNED_SPELL_IN_TAB" then
         local recipeID = tonumber(arg1)
         local professionKey = recipeID and GetRecipeProfession(recipeID)
         if professionKey then

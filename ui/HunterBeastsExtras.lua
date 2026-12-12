@@ -275,13 +275,13 @@ function Beasts.ScheduleScan()
 end
 
 Beasts.eventFrame = CreateFrame("Frame")
-for _, event in ipairs({"PLAYER_ENTERING_WORLD", "CRAFT_SHOW", "CRAFT_UPDATE", "SPELLS_CHANGED", "LEARNED_SPELL_IN_TAB", "CHAT_MSG_SYSTEM", "TRAINER_SHOW", "TRAINER_UPDATE", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT"}) do
+for _, event in ipairs({"PLAYER_ENTERING_WORLD", "CRAFT_SHOW", "CRAFT_UPDATE", "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB", "CHAT_MSG_SYSTEM", "TRAINER_SHOW", "TRAINER_UPDATE", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT"}) do
     pcall(Beasts.eventFrame.RegisterEvent, Beasts.eventFrame, event)
 end
 Beasts.eventFrame:SetScript("OnEvent", function(_, event, unit)
     if event == "CHAT_MSG_SYSTEM" then
         if select(2, UnitClass("player")) == "HUNTER" then Beasts.OnSystemMessage(unit) end
-    elseif event == "LEARNED_SPELL_IN_TAB" then
+    elseif event == "LEARNED_SPELL_IN_SKILL_LINE" or event == "LEARNED_SPELL_IN_TAB" then
         if Beasts.IsUsable(unit) then Beasts.MarkLearned(unit) end
         Beasts.ScheduleScan()
     elseif event == "PLAYER_TARGET_CHANGED" then
