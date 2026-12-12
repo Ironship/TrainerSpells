@@ -665,5 +665,13 @@ function TrainerSpells:InitializeSettings()
 
     self:AddSlash("ts", function() self:ToggleSettings() end)
     self:AddSlash("trainerspells", function() self:ToggleSettings() end)
+    if self.RegisterBlizzOptions then
+        self:RegisterBlizzOptions(function()
+            local win = self:GetSettingsWindow()
+            win:Show()
+            win:Raise()
+        end)
+    end
+
     self:ApplyTabSettings()
 end
