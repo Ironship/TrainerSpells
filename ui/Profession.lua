@@ -152,7 +152,7 @@ function professionPicker.GetOwned()
 end
 
 function professionPicker.GetSources()
-    return {TrainerSpells_ProfessionData, TrainerSpells_RecipeData, TrainerSpellsProfessionTrainers}
+    return {TrainerSpells_ProfessionData, TrainerSpells_RecipeData, TrainerSpellsProfessionTrainers, TrainerSpells.GatheringData}
 end
 
 function professionPicker.HasData(professionKey)
@@ -540,6 +540,246 @@ function professionPicker.AddRankUnlock(items, searchText, professionKey)
         levelText = requirements, details = table.concat(lines, "\n"),
         sourceLocations = location and {location} or nil,
     }}, "|cffffffff")
+end
+
+local gathering = {
+    itemIDs = {},
+    nameFallbacks = {},
+    itemMaxSkill = {},
+}
+
+for _, nodes in pairs(TrainerSpells.GatheringData or {}) do
+    for _, node in ipairs(nodes) do
+        if node.itemID then
+            gathering.itemIDs[node.itemID] = true
+            if node.name and not gathering.nameFallbacks[node.itemID] then
+                gathering.nameFallbacks[node.itemID] = node.name
+            end
+            if not node.bonus and node.skill then
+                gathering.itemMaxSkill[node.itemID] = math.max(gathering.itemMaxSkill[node.itemID] or 0, node.skill)
+            end
+        end
+        if node.from then
+            for _, parentID in ipairs(node.from) do
+                gathering.itemIDs[parentID] = true
+            end
+        end
+    end
+end
+
+function gathering.GetThresholds(skill)
+    if skill <= 1 then return 1, 25, 50, 100 end
+    return skill, skill + 25, skill + 50, skill + 100
+end
+
+function gathering.GetGreyThreshold(node)
+    if node.noSkillColors then return nil end
+    if node.grey then return node.grey end
+    if node.bonus then
+        local maxParent = node.skill
+        for _, parentID in ipairs(node.from or {}) do
+            local parentSkill = gathering.itemMaxSkill[parentID]
+            if parentSkill and parentSkill > maxParent then maxParent = parentSkill end
+        end
+        local _, _, _, grey = gathering.GetThresholds(maxParent)
+        return grey
+    end
+    local _, _, _, grey = gathering.GetThresholds(node.skill)
+    return grey
+end
+
+function gathering.GetSkillColor(node, currentSkill)
+    local Colors = TrainerSpells.UIColors
+    if node.noSkillColors or node.bonus then
+        return currentSkill >= node.skill and Colors.AVAILABLE or Colors.NOTYET
+    end
+    local orange, yellow, green, grey = gathering.GetThresholds(node.skill)
+    if currentSkill < orange then return Colors.NOTYET end
+    if currentSkill < yellow then return "|cffff8040" end
+    if currentSkill < green then return "|cffffff00" end
+    if currentSkill < grey then return "|cff40bf40" end
+    return "|cff888888"
+end
+
+function gathering.ResolveItemInfo(itemID, fallback)
+    local getItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local name, itemLink
+    if getItemInfo and itemID then
+        name, itemLink = getItemInfo(itemID)
+    end
+    local icon = (C_Item and C_Item.GetItemIconByID and itemID and C_Item.GetItemIconByID(itemID))
+        or (GetItemIcon and itemID and GetItemIcon(itemID))
+        or "Interface\\Icons\\INV_Misc_QuestionMark"
+    return (name and name ~= "" and name) or fallback or tostring(itemID or ""), itemLink, icon
+end
+
+function gathering.GetDisplayName(node)
+    local baseName, itemLink, icon = gathering.ResolveItemInfo(node.itemID, node.name)
+    if node.variantKey then
+        baseName = baseName .. " (" .. TrainerSpells:Trans(node.variantKey) .. ")"
+    end
+    return baseName, itemLink, icon
+end
+
+function gathering.GetSourceText(node)
+    if node.from and #node.from > 0 then
+        local names = {}
+        for _, parentID in ipairs(node.from) do
+            local parentName = gathering.ResolveItemInfo(parentID, gathering.nameFallbacks[parentID])
+            table.insert(names, parentName)
+        end
+        return TrainerSpells:Trans("LID_GATHER_FOUNDWITH"):format(table.concat(names, ", "))
+    end
+    if node.fromKey then
+        return TrainerSpells:Trans("LID_GATHER_FOUNDWITH"):format(TrainerSpells:Trans(node.fromKey))
+    end
+    if node.mobMin and node.mobMax then
+        return TrainerSpells:Trans("LID_LVL") .. " " .. node.mobMin .. "-" .. node.mobMax
+    end
+    return nil
+end
+
+function gathering.BuildTooltipLines(node, professionKey, currentSkill, owned)
+    local lines = {}
+    local profName = TrainerSpells:GetProfessionName(professionKey) or professionKey
+    local skillLabel = TrainerSpells:Trans("LID_SKILL")
+    local canGather = not owned or currentSkill >= node.skill
+    table.insert(lines, {
+        text = profName .. ": " .. skillLabel .. " " .. node.skill,
+        r = canGather and 0.2 or 1,
+        g = canGather and 0.85 or 0.3,
+        b = canGather and 0.2 or 0.3,
+    })
+    if not node.noSkillColors and not node.bonus then
+        local orange, yellow, green, grey = gathering.GetThresholds(node.skill)
+        table.insert(lines, {
+            text = TrainerSpells:Trans("LID_GATHER_SKILLUP") .. ": |cffff8040" .. orange .. "|r / |cffffff00" .. yellow .. "|r / |cff40bf40" .. green .. "|r / |cff888888" .. grey .. "|r",
+            r = 0.85,
+            g = 0.85,
+            b = 0.85,
+        })
+    end
+    if node.from or node.fromKey then
+        local sourceText = gathering.GetSourceText(node)
+        if sourceText then table.insert(lines, {text = sourceText, r = 1, g = 0.82, b = 0}) end
+    end
+    if node.mobMin and node.mobMax then
+        table.insert(lines, {
+            text = TrainerSpells:Trans("LID_GATHER_CREATURE_LEVEL"):format(node.mobMin .. "-" .. node.mobMax),
+            r = 1,
+            g = 0.82,
+            b = 0,
+        })
+    end
+    return lines
+end
+
+function gathering.BuildEntry(node, professionKey, currentSkill, owned, levelColor, order)
+    local displayName, itemLink, icon = gathering.GetDisplayName(node)
+    local sourceText = gathering.GetSourceText(node)
+    local skillLabel = TrainerSpells:Trans("LID_SKILL")
+    return {
+        name = displayName,
+        fallbackName = node.name,
+        icon = icon,
+        itemID = node.itemID,
+        itemLink = itemLink,
+        level = node.skill,
+        levelText = levelColor .. skillLabel .. " " .. node.skill .. "|r",
+        source = sourceText,
+        isGatherable = true,
+        bonus = node.bonus and true or false,
+        order = order,
+        tooltipLines = gathering.BuildTooltipLines(node, professionKey, currentSkill, owned),
+    }
+end
+
+function gathering.MatchesSearch(node, displayName, sourceText, searchText)
+    if not searchText or searchText == "" then return true end
+    if displayName:lower():find(searchText, 1, true) then return true end
+    if node.name and node.name:lower():find(searchText, 1, true) then return true end
+    if tostring(node.skill):find(searchText, 1, true) then return true end
+    if sourceText and sourceText:lower():find(searchText, 1, true) then return true end
+    return false
+end
+
+function gathering.SortNodes(list)
+    table.sort(list, function(a, b)
+        if a.node.skill ~= b.node.skill then return a.node.skill < b.node.skill end
+        local ab = a.node.bonus and 1 or 0
+        local bb = b.node.bonus and 1 or 0
+        if ab ~= bb then return ab < bb end
+        return a.order < b.order
+    end)
+end
+
+function gathering.AddBucket(items, headerText, headerColor, groupKey, list, dimName)
+    if #list == 0 then return end
+    TrainerSpells:AddHeaderItem(items, headerText, headerColor, nil, groupKey, nil, #list, nil, "entry")
+    if not TrainerSpells:IsGroupCollapsed(groupKey) then
+        TrainerSpells:AddEntryItems(items, list, headerColor, false, false, dimName)
+    end
+end
+
+function gathering.AddItems(items, searchText, professionKey, currentSkill)
+    local nodes = professionKey and TrainerSpells.GatheringData and TrainerSpells.GatheringData[professionKey]
+    if not nodes or #nodes == 0 then return end
+    local Colors = TrainerSpells.UIColors
+    local info = professionPicker.GetInfo(professionKey)
+    local skill = tonumber(currentSkill) or 0
+    local owned = (info and info.owned) or skill > 0
+    local spoilerLimit = owned and TrainerSpells_Character and TrainerSpells_Character.professionSpoilerFree and (skill + 5) or nil
+    local matched = {}
+    for index, node in ipairs(nodes) do
+        if not spoilerLimit or node.skill <= spoilerLimit then
+            local displayName = gathering.GetDisplayName(node)
+            local sourceText = gathering.GetSourceText(node)
+            if gathering.MatchesSearch(node, displayName, sourceText, searchText) then
+                table.insert(matched, {node = node, order = index})
+            end
+        end
+    end
+    if #matched == 0 then return end
+    gathering.SortNodes(matched)
+
+    if not owned then
+        local entries = {}
+        for _, item in ipairs(matched) do
+            table.insert(entries, gathering.BuildEntry(item.node, professionKey, 0, false, Colors.RANK, item.order))
+        end
+        gathering.AddBucket(items, TrainerSpells:Trans("LID_GATHERABLE"), "|cffffd100", "gather_" .. professionKey .. "_all", entries, false)
+        return
+    end
+
+    local nextSkill = nil
+    for _, item in ipairs(matched) do
+        if item.node.skill > skill and (not nextSkill or item.node.skill < nextSkill) then
+            nextSkill = item.node.skill
+        end
+    end
+
+    local available, soon, higher, grey = {}, {}, {}, {}
+    for _, item in ipairs(matched) do
+        local node = item.node
+        if skill >= node.skill then
+            local greyThreshold = gathering.GetGreyThreshold(node)
+            if greyThreshold and skill >= greyThreshold then
+                table.insert(grey, gathering.BuildEntry(node, professionKey, skill, true, Colors.KNOWN, item.order))
+            else
+                table.insert(available, gathering.BuildEntry(node, professionKey, skill, true, gathering.GetSkillColor(node, skill), item.order))
+            end
+        elseif node.skill <= skill + 25 or node.skill == nextSkill then
+            table.insert(soon, gathering.BuildEntry(node, professionKey, skill, true, Colors.SOON, item.order))
+        else
+            table.insert(higher, gathering.BuildEntry(node, professionKey, skill, true, Colors.NOTYET, item.order))
+        end
+    end
+
+    local prefix = "gather_" .. professionKey .. "_"
+    gathering.AddBucket(items, TrainerSpells:Trans("LID_GATHER_AVAILABLE"), Colors.AVAILABLE, prefix .. "available", available, false)
+    gathering.AddBucket(items, TrainerSpells:Trans("LID_GATHER_SOON"), Colors.SOON, prefix .. "soon", soon, false)
+    gathering.AddBucket(items, TrainerSpells:Trans("LID_GATHER_HIGHER"), Colors.NOTYET, prefix .. "higher", higher, false)
+    gathering.AddBucket(items, TrainerSpells:Trans("LID_GATHER_GREY"), Colors.KNOWN, prefix .. "grey", grey, true)
 end
 
 local recipeGrouping = {
@@ -1035,6 +1275,8 @@ function TrainerSpells:BuildProfessionViewItems(viewMode, searchText, profession
             TrainerSpells:AppendGroupItems(items, groups, "tradeskillprofession_", nil, TrainerSpells:Trans("LID_SKILL"), nil, nil, "skill")
         end
 
+        gathering.AddItems(items, searchText, professionKey, currentSkill)
+
         if #items == 0 then
             if hadLearned and searchText == "" then
                 TrainerSpells:AddHeaderItem(items, TrainerSpells:Trans("LID_ALLRECIPESLEARNED"), "|cff9d9d9d")
@@ -1090,6 +1332,7 @@ function TrainerSpells:BuildProfessionViewItemsAsync(viewMode, searchText, profe
             end
         else
             self:AppendGroupItems(items, groups, "tradeskillprofession_", nil, self:Trans("LID_SKILL"), nil, nil, "skill")
+            gathering.AddItems(items, searchText, professionKey, currentSkill)
             if #items == 0 then
                 if isPartial then
                     self:AddHeaderItem(items, "...", "|cffaaaaaa")
@@ -2556,12 +2799,12 @@ else
 end
 
 local tradeSkillWatcher = CreateFrame("Frame")
-for _, event in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "PLAYER_MONEY", "UPDATE_FACTION", "NEW_RECIPE_LEARNED", "ZONE_CHANGED_NEW_AREA"}) do
+for _, event in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "PLAYER_MONEY", "UPDATE_FACTION", "NEW_RECIPE_LEARNED", "ZONE_CHANGED_NEW_AREA", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED"}) do
     TrainerSpells:RegisterEvent(tradeSkillWatcher, event)
 end
 
 if TrainerSpells.Pricing.IsForever() then
-    for _, event in ipairs({"BAG_UPDATE_DELAYED", "GET_ITEM_INFO_RECEIVED", "SKILL_LINES_CHANGED", "PLAYER_LEVEL_UP"}) do
+    for _, event in ipairs({"BAG_UPDATE_DELAYED", "PLAYER_LEVEL_UP"}) do
         TrainerSpells:RegisterEvent(tradeSkillWatcher, event)
     end
 end
@@ -2579,7 +2822,9 @@ tradeSkillWatcher:SetScript("OnEvent", function(_, event, itemID, success)
         if changed then TrainerSpells_ProfessionRefresh() end
         return
     elseif event == "GET_ITEM_INFO_RECEIVED" then
-        if success and itemID and professionPicker.unlockBooksInBags[itemID] ~= nil then TrainerSpells_ProfessionRefresh() end
+        if success and itemID and (professionPicker.unlockBooksInBags[itemID] ~= nil or gathering.itemIDs[itemID]) then
+            TrainerSpells:ScheduleProfessionRefresh()
+        end
         return
     elseif event == "SKILL_LINES_CHANGED" or event == "PLAYER_LEVEL_UP" or event == "NEW_RECIPE_LEARNED" then
         if professionFrame:IsShown() or (TrainerSpells.CompendiumProfessionView and TrainerSpells.CompendiumProfessionView.host and TrainerSpells.CompendiumProfessionView.host:IsShown()) then

@@ -139,6 +139,7 @@ data\cata\QuestSpells.lua
 ui\ClassData.lua
 ui\ClassList.lua
 ui\TrainerLocations.lua
+data\Gathering.lua
 ui\Profession.lua
 data\cata\SkillColors.lua
 data\cata\RecipeQuality.lua

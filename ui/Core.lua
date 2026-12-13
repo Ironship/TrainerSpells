@@ -848,6 +848,12 @@ local function AddItemTooltipExtra(tooltip, itemID)
         tooltip:AddLine(" ")
         tooltip:AddLine(TrainerSpells:Trans("LID_MOUNT_CLICK_PREVIEW"), 0.2, 1, 0.2)
     end
+    if extra.lines then
+        tooltip:AddLine(" ")
+        for _, line in ipairs(extra.lines) do
+            tooltip:AddLine(line.text, line.r or 1, line.g or 1, line.b or 1, true)
+        end
+    end
     return true
 end
 
@@ -1335,13 +1341,18 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
         end
 
         if elementData.spellCount then
-            local singular = elementData.countKind == "skill" and (_G.SKILL or "Skill") or (_G.SPELL or "Spell")
-            local plural = elementData.countKind == "skill" and (_G.SKILLS or "Skills") or (_G.SPELLS or "Spells")
-            local countLabel = elementData.spellCount == 1 and singular or plural
+            local countText
+            if elementData.countKind == "entry" then
+                countText = TrainerSpells:Trans("LID_ENTRIESCOUNT"):format(elementData.spellCount)
+            else
+                local singular = elementData.countKind == "skill" and (_G.SKILL or "Skill") or (_G.SPELL or "Spell")
+                local plural = elementData.countKind == "skill" and (_G.SKILLS or "Skills") or (_G.SPELLS or "Spells")
+                countText = elementData.spellCount .. " " .. (elementData.spellCount == 1 and singular or plural)
+            end
             SetFontSize(countFS, fontSize)
             countFS:ClearAllPoints()
             countFS:SetPoint("RIGHT", rightAnchor, rightPoint, rightGap, 0)
-            countFS:SetText(elementData.color .. elementData.spellCount .. " " .. countLabel .. "|r")
+            countFS:SetText(elementData.color .. countText .. "|r")
             countFS:SetWidth(math.ceil(countFS:GetUnboundedStringWidth()) + 2)
             countFS:Show()
             rightAnchor, rightPoint, rightGap = countFS, "LEFT", -10
@@ -1695,7 +1706,7 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
             levelFS:SetPoint("RIGHT", costFS, "LEFT", -12, 0)
         end
 
-        if entry.isProfessionRecipe and entry.source then
+        if (entry.isProfessionRecipe or entry.isGatherable) and entry.source then
             SetFontSize(sourceFS, fontSize)
             sourceFS:ClearAllPoints()
             sourceFS:SetPoint("RIGHT", levelFS, "LEFT", -8, 0)
@@ -1780,9 +1791,11 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
                 GameTooltip:SetSpellByID(entry.spellID)
             elseif entry.itemID then
                 pendingSpellTooltipExtra = nil
+                pendingItemTooltipExtra = entry.tooltipLines and {itemID = entry.itemID, lines = entry.tooltipLines} or nil
                 GameTooltip:SetItemByID(entry.itemID)
             else
                 pendingSpellTooltipExtra = nil
+                pendingItemTooltipExtra = nil
                 GameTooltip:SetText(entry.name)
                 if showCost then
                     local canAfford = not entry.cost or entry.cost == 0 or (GetMoney() or 0) >= entry.cost
@@ -1805,14 +1818,22 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
 
         rowFrame:SetScript("OnLeave", function(sel)
             pendingSpellTooltipExtra = nil
+            pendingItemTooltipExtra = nil
             GameTooltip_Hide(sel)
         end)
 
         rowFrame:SetScript("OnMouseUp", function(sel, button)
-            if button == "LeftButton" and (TrainerSpells:TryInsertChatLink(entry.itemLink) or TrainerSpells:TryInsertSpellLink(entry.spellID)) then return true end
+            if button == "LeftButton" then
+                local itemLink = entry.itemLink
+                if not itemLink and entry.itemID then
+                    local getItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+                    itemLink = getItemInfo and select(2, getItemInfo(entry.itemID))
+                end
+                if TrainerSpells:TryInsertChatLink(itemLink) or TrainerSpells:TryInsertSpellLink(entry.spellID) then return true end
+            end
             if button == "LeftButton" and entry.questStart and entry.questStart.uiMapID then
                 TrainerSpells:SetMapWaypoint(entry.questStart)
-            elseif button == "RightButton" and not entry.levelText then
+            elseif button == "RightButton" and not entry.levelText and not entry.isGatherable then
                 TrainerSpells:ShowIgnoreMenu(sel, entry)
             end
         end)

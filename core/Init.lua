@@ -166,8 +166,13 @@ function TrainerSpells:GetProfessionKey(name, skillLineID)
     return PROFESSION_KEY_BY_SKILL_LINE[skillLineID] or PROFESSION_NAME_TO_KEY[name]
 end
 
+local PROFESSION_ICON_SPELLS = {
+    ["Herbalism"] = 2368,
+}
+
 function TrainerSpells:GetProfessionIcon(key)
-    local spellInfo = PROFESSION_SPELLS[key] and C_Spell.GetSpellInfo(PROFESSION_SPELLS[key])
+    local spellID = PROFESSION_ICON_SPELLS[key] or PROFESSION_SPELLS[key]
+    local spellInfo = spellID and C_Spell.GetSpellInfo(spellID)
     return spellInfo and spellInfo.iconID
 end
 

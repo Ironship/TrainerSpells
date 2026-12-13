@@ -127,6 +127,7 @@ data\wrath\QuestSpells.lua
 ui\ClassData.lua
 ui\ClassList.lua
 ui\TrainerLocations.lua
+data\Gathering.lua
 ui\Profession.lua
 data\wrath\SkillColors.lua
 data\wrath\RecipeQuality.lua

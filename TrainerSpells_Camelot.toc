@@ -112,6 +112,7 @@ ui\TrainerLocations.lua
 data\forever\Mounts.lua
 ui\Mounts.lua
 ui\ClassTrainers.lua
+data\Gathering.lua
 ui\Profession.lua
 data\forever\SkillColors.lua
 data\forever\RecipeQuality.lua
