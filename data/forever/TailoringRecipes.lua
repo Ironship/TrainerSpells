@@ -4583,20 +4583,6 @@ TrainerSpellsBuiltin_AddProfessionRecipes(
                     },
                 },
             },
-            [461727] = {
-                icon = "Interface\\Icons\\inv_misc_bag_26_spellfire",
-                source = "Sold by Pix Xizzix (Stranglethorn Vale)",
-                sourceLocations = {
-                    {
-                        npcID = 227853,
-                        npcName = "Pix Xizzix",
-                        uiMapID = 1434,
-                        zoneName = "Stranglethorn Vale",
-                        x = 28.5,
-                        y = 75.9,
-                    },
-                },
-            },
             [461747] = {
                 icon = "Interface\\Icons\\ability_ensnare",
                 source = "World drop",
