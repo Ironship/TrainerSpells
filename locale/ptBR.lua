@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("ptBR", "LID_BEASTS_TAMEABLEONLY", "Domável no meu níve
 TrainerSpells:AddTrans("ptBR", "LID_BEASTVIEW_DESC", "Mascotes domáveis, suas habilidades e onde encontrá-los.")
 TrainerSpells:AddTrans("ptBR", "LID_BEAST_LEFTCLICK", "Clique esquerdo: detalhes e modelo 3D")
 TrainerSpells:AddTrans("ptBR", "LID_BEAST_RIGHTCLICK", "Clique direito: ponto de referência até o local mais próximo")
+TrainerSpells:AddTrans("ptBR", "LID_BOOK", "Livro")
+TrainerSpells:AddTrans("ptBR", "LID_BOOK_SOURCE_WORLDDROP", "Saque mundial / Casa de Leilões")
 TrainerSpells:AddTrans("ptBR", "LID_BOSS", "Chefe")
 TrainerSpells:AddTrans("ptBR", "LID_CANCEL", "Cancelar")
 TrainerSpells:AddTrans("ptBR", "LID_CLASSTRAINER", "Instrutor de classe")

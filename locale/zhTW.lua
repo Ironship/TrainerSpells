@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("zhTW", "LID_BEASTS_TAMEABLEONLY", "我的等級可馴服
 TrainerSpells:AddTrans("zhTW", "LID_BEASTVIEW_DESC", "可馴服的寵物、牠們的技能以及在哪裡找到牠們。")
 TrainerSpells:AddTrans("zhTW", "LID_BEAST_LEFTCLICK", "左鍵點擊：詳細資料和3D模型")
 TrainerSpells:AddTrans("zhTW", "LID_BEAST_RIGHTCLICK", "右鍵點擊：設定路徑點到最近的重生點")
+TrainerSpells:AddTrans("zhTW", "LID_BOOK", "書籍")
+TrainerSpells:AddTrans("zhTW", "LID_BOOK_SOURCE_WORLDDROP", "世界掉落 / 拍賣場")
 TrainerSpells:AddTrans("zhTW", "LID_BOSS", "首領")
 TrainerSpells:AddTrans("zhTW", "LID_CANCEL", "取消")
 TrainerSpells:AddTrans("zhTW", "LID_CLASSTRAINER", "職業訓練師")

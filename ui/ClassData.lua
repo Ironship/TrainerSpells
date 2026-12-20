@@ -44,7 +44,7 @@ function TrainerSpells:SumCost(list)
         baseCost = baseCost + (entry.baseCost or 0)
         estimated = estimated or entry.baseCostEstimated
         eligible = eligible or entry.priceEligible
-        if entry.baseCost == nil and not entry.questReward then complete = false end
+        if entry.baseCost == nil and not entry.questReward and not entry.bookItem then complete = false end
     end
     if not eligible then return total end
     local discount, factionName = TrainerSpells.Pricing.GetBestDiscount()
@@ -62,6 +62,8 @@ function TrainerSpells:AddCostColumn(items)
         local cost = item.entry and item.showCostTooltip and item.entry.cost
         if item.entry and item.entry.questReward then
             cost = "!"
+        elseif item.entry and item.entry.bookItem then
+            cost = TrainerSpells:Trans("LID_BOOK")
         elseif item.entry and item.entry.baseCost ~= nil then
             cost = TrainerSpells.Pricing.Text(item.entry.baseCost, cost, item.entry.baseCostEstimated)
         end
@@ -212,7 +214,7 @@ local function CollectSpellbookRanks()
     return ranks
 end
 
-local function PrepareBuildContext(dataTable, questSpells, professionKey)
+local function PrepareBuildContext(dataTable, questSpells, professionKey, bookSpells)
     local playerFaction = TrainerSpells:GetPlayerFaction()
     local playerRace = TrainerSpells:GetPlayerRace()
     local discount, factionName = TrainerSpells.Pricing.GetBestDiscount()
@@ -221,11 +223,13 @@ local function PrepareBuildContext(dataTable, questSpells, professionKey)
     for _, professionData in pairs(TrainerSpells_ProfessionData or {}) do
         if dataTable == professionData then priceEligible = true; break end
     end
-    if questSpells then
+    if questSpells or bookSpells then
         local questLevels = {}
         local _, _, raceID = UnitRace("player")
-        for spellID, levels in pairs(questSpells) do
-            questLevels[spellID] = type(levels) == "table" and levels[raceID] or type(levels) == "number" and levels or nil
+        if questSpells then
+            for spellID, levels in pairs(questSpells) do
+                questLevels[spellID] = type(levels) == "table" and levels[raceID] or type(levels) == "number" and levels or nil
+            end
         end
 
         local merged = {}
@@ -233,17 +237,26 @@ local function PrepareBuildContext(dataTable, questSpells, professionKey)
             merged[level] = {}
             for spellID, data in pairs(spells) do
                 local id = type(data) == "table" and data.spellID or spellID
-                if not questLevels[id] then merged[level][spellID] = data end
+                if not questLevels[id] and not (bookSpells and bookSpells[id]) then merged[level][spellID] = data end
             end
         end
 
-        if not (TrainerSpells_Character and TrainerSpells_Character.spoilerFree) then
+        if questSpells and not (TrainerSpells_Character and TrainerSpells_Character.spoilerFree) then
             for spellID, level in pairs(questLevels) do
                 merged[level] = merged[level] or {}
                 local start = TrainerSpells.QuestSpellStarts and TrainerSpells.QuestSpellStarts[spellID]
                 if start and not start.questID then start = start[raceID] or start[playerFaction] end
                 local rank = TrainerSpells.QuestSpellRanks and TrainerSpells.QuestSpellRanks[spellID]
                 merged[level][spellID] = {questReward = true, questStart = start, rank = rank}
+            end
+        end
+
+        if bookSpells then
+            for spellID, info in pairs(bookSpells) do
+                if info.level then
+                    merged[info.level] = merged[info.level] or {}
+                    merged[info.level][spellID] = {bookItem = info, rank = info.rank, requires = info.requires}
+                end
             end
         end
 
@@ -320,20 +333,21 @@ local function AppendBuiltEntry(lvl, key, data, ctx, allEntries, knownMaxRank)
             classReq = type(data) == "table" and data.class or nil,
             questReward = type(data) == "table" and data.questReward,
             questStart = type(data) == "table" and data.questStart,
+            bookItem = type(data) == "table" and data.bookItem,
             sourceLocations = resolvedLocations,
         }
 
-        if ctx.priceEligible and not entry.questReward then TrainerSpells.Pricing.Apply(entry, data, ctx.discount, ctx.factionName) end
+        if ctx.priceEligible and not entry.questReward and not entry.bookItem then TrainerSpells.Pricing.Apply(entry, data, ctx.discount, ctx.factionName) end
 
         table.insert(allEntries, entry)
         if directlyKnown and hasRealRank then knownMaxRank[name] = math.max(knownMaxRank[name] or 0, rankNum) end
     end
 end
 
-function TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKey)
+function TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKey, bookSpells)
     local allEntries = {}
     local knownMaxRank = {}
-    local resolvedTable, ctx = PrepareBuildContext(dataTable, questSpells, professionKey)
+    local resolvedTable, ctx = PrepareBuildContext(dataTable, questSpells, professionKey, bookSpells)
     for lvl, spells in pairs(resolvedTable) do
         for key, data in pairs(spells) do
             AppendBuiltEntry(lvl, key, data, ctx, allEntries, knownMaxRank)
@@ -474,15 +488,15 @@ local function FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLeve
     }
 end
 
-function TrainerSpells:ClassifyEntries(dataTable, searchText, selectedLevel, skipTalentCheck, professionKey, questSpells)
-    local allEntries, knownMaxRank, bookRanks = TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKey)
+function TrainerSpells:ClassifyEntries(dataTable, searchText, selectedLevel, skipTalentCheck, professionKey, questSpells, bookSpells)
+    local allEntries, knownMaxRank, bookRanks = TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKey, bookSpells)
     local talentNames, learnedTalents
     if not skipTalentCheck then talentNames, learnedTalents = TrainerSpells:GetTalentNameSet() end
     return FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey, bookRanks)
 end
 
-function TrainerSpells:ClassifyEntriesAsync(dataTable, searchText, selectedLevel, skipTalentCheck, professionKey, questSpells, callbacks)
-    local resolvedTable, ctx = PrepareBuildContext(dataTable, questSpells, professionKey)
+function TrainerSpells:ClassifyEntriesAsync(dataTable, searchText, selectedLevel, skipTalentCheck, professionKey, questSpells, callbacks, bookSpells)
+    local resolvedTable, ctx = PrepareBuildContext(dataTable, questSpells, professionKey, bookSpells)
     local levels = {}
     for lvl in pairs(resolvedTable) do levels[#levels + 1] = lvl end
     table.sort(levels)

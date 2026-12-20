@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("koKR", "LID_BEASTS_TAMEABLEONLY", "내 레벨에서 길�
 TrainerSpells:AddTrans("koKR", "LID_BEASTVIEW_DESC", "길들일 수 있는 야수, 그 기술과 위치.")
 TrainerSpells:AddTrans("koKR", "LID_BEAST_LEFTCLICK", "왼쪽 클릭: 상세 정보 및 3D 모델")
 TrainerSpells:AddTrans("koKR", "LID_BEAST_RIGHTCLICK", "오른쪽 클릭: 가장 가까운 출현 위치로 웨이포인트")
+TrainerSpells:AddTrans("koKR", "LID_BOOK", "책")
+TrainerSpells:AddTrans("koKR", "LID_BOOK_SOURCE_WORLDDROP", "월드 드랍 / 경매장")
 TrainerSpells:AddTrans("koKR", "LID_BOSS", "우두머리")
 TrainerSpells:AddTrans("koKR", "LID_CANCEL", "취소")
 TrainerSpells:AddTrans("koKR", "LID_CLASSTRAINER", "직업 훈련사")

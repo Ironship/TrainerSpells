@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("itIT", "LID_BEASTS_TAMEABLEONLY", "Addomesticabile al mi
 TrainerSpells:AddTrans("itIT", "LID_BEASTVIEW_DESC", "Famigli addomesticabili, le loro abilità e dove trovarli.")
 TrainerSpells:AddTrans("itIT", "LID_BEAST_LEFTCLICK", "Clic sinistro: dettagli e modello 3D")
 TrainerSpells:AddTrans("itIT", "LID_BEAST_RIGHTCLICK", "Clic destro: punto di riferimento verso la comparsa più vicina")
+TrainerSpells:AddTrans("itIT", "LID_BOOK", "Libro")
+TrainerSpells:AddTrans("itIT", "LID_BOOK_SOURCE_WORLDDROP", "Bottino mondiale / Casa d'Aste")
 TrainerSpells:AddTrans("itIT", "LID_BOSS", "Boss")
 TrainerSpells:AddTrans("itIT", "LID_CANCEL", "Annulla")
 TrainerSpells:AddTrans("itIT", "LID_CLASSTRAINER", "Addestratore di classe")

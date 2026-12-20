@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("ruRU", "LID_BEASTS_TAMEABLEONLY", "Можно приру
 TrainerSpells:AddTrans("ruRU", "LID_BEASTVIEW_DESC", "Приручаемые питомцы, их способности и где их найти.")
 TrainerSpells:AddTrans("ruRU", "LID_BEAST_LEFTCLICK", "ЛКМ: подробности и 3D-модель")
 TrainerSpells:AddTrans("ruRU", "LID_BEAST_RIGHTCLICK", "ПКМ: путевая точка к ближайшему месту появления")
+TrainerSpells:AddTrans("ruRU", "LID_BOOK", "Книга")
+TrainerSpells:AddTrans("ruRU", "LID_BOOK_SOURCE_WORLDDROP", "Мировая добыча / Аукцион")
 TrainerSpells:AddTrans("ruRU", "LID_BOSS", "Босс")
 TrainerSpells:AddTrans("ruRU", "LID_CANCEL", "Отмена")
 TrainerSpells:AddTrans("ruRU", "LID_CLASSTRAINER", "Учитель класса")

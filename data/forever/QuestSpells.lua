@@ -74,6 +74,7 @@ TrainerSpells.QuestSpells = {
 TrainerSpells.QuestSpellRanks = {
     [5394] = 1,
     [7386] = 1,
+    [10140] = 7,
     [20252] = 1,
 }
 

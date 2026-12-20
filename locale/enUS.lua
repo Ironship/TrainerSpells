@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("enUS", "LID_BEASTS_TAMEABLEONLY", "Tameable at my level"
 TrainerSpells:AddTrans("enUS", "LID_BEASTVIEW_DESC", "Tameable pets, their abilities and where to find them.")
 TrainerSpells:AddTrans("enUS", "LID_BEAST_LEFTCLICK", "Left-click: Details and 3D model")
 TrainerSpells:AddTrans("enUS", "LID_BEAST_RIGHTCLICK", "Right-click: Waypoint to the nearest spawn")
+TrainerSpells:AddTrans("enUS", "LID_BOOK", "Book")
+TrainerSpells:AddTrans("enUS", "LID_BOOK_SOURCE_WORLDDROP", "World Drop / Auction House")
 TrainerSpells:AddTrans("enUS", "LID_BOSS", "Boss")
 TrainerSpells:AddTrans("enUS", "LID_CANCEL", "Cancel")
 TrainerSpells:AddTrans("enUS", "LID_CLASSTRAINER", "Classtrainer")

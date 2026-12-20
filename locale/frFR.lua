@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("frFR", "LID_BEASTS_TAMEABLEONLY", "Apprivoisable à mon 
 TrainerSpells:AddTrans("frFR", "LID_BEASTVIEW_DESC", "Familiers apprivoisables, leurs techniques et où les trouver.")
 TrainerSpells:AddTrans("frFR", "LID_BEAST_LEFTCLICK", "Clic gauche : détails et modèle 3D")
 TrainerSpells:AddTrans("frFR", "LID_BEAST_RIGHTCLICK", "Clic droit : point de passage vers l'apparition la plus proche")
+TrainerSpells:AddTrans("frFR", "LID_BOOK", "Livre")
+TrainerSpells:AddTrans("frFR", "LID_BOOK_SOURCE_WORLDDROP", "Butin mondial / Hôtel des ventes")
 TrainerSpells:AddTrans("frFR", "LID_BOSS", "Boss")
 TrainerSpells:AddTrans("frFR", "LID_CANCEL", "Annuler")
 TrainerSpells:AddTrans("frFR", "LID_CLASSTRAINER", "Entraîneur de classe")

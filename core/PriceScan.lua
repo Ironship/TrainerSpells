@@ -231,6 +231,7 @@ function PriceScan:BuildMerged(classToken)
     local seen = self.seen[classToken]
     if seen then
         local questSpells = not self.pet and TrainerSpells.QuestSpells and TrainerSpells.QuestSpells[classToken]
+        local bookSpells = not self.pet and TrainerSpells.BookSpells and TrainerSpells.BookSpells[classToken]
         local playerFaction = TrainerSpells:GetPlayerFaction()
         local playerRace = TrainerSpells:GetPlayerRace()
         for spellID, level in pairs(levelOf) do
@@ -239,7 +240,7 @@ function PriceScan:BuildMerged(classToken)
             local raceMatches = not race or race == playerRace or (type(race) == "table" and tContains(race, playerRace))
             local name = TrainerSpells:GetSpellInfo(spellID)
             local observed = seen[spellID] or (name and seen[ServiceNameKey(name, entry.rank)])
-            local separateSource = (questSpells and questSpells[spellID]) or (classToken == "MAGE" and mageTravelSpells[spellID])
+            local separateSource = (questSpells and questSpells[spellID]) or (bookSpells and bookSpells[spellID]) or (classToken == "MAGE" and mageTravelSpells[spellID])
             local locked = HasUnlearnedQuestRequirement(entry, questSpells)
             if not observed and not separateSource and not locked and raceMatches and (not entry.faction or entry.faction == playerFaction) then
                 merged[level][spellID] = nil

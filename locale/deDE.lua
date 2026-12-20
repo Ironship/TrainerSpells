@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("deDE", "LID_BEASTS_TAMEABLEONLY", "Mit meinem Level zäh
 TrainerSpells:AddTrans("deDE", "LID_BEASTVIEW_DESC", "Zähmbare Tiere, ihre Fähigkeiten und wo du sie findest.")
 TrainerSpells:AddTrans("deDE", "LID_BEAST_LEFTCLICK", "Linksklick: Details und 3D-Modell")
 TrainerSpells:AddTrans("deDE", "LID_BEAST_RIGHTCLICK", "Rechtsklick: Wegpunkt zum nächsten Fundort")
+TrainerSpells:AddTrans("deDE", "LID_BOOK", "Buch")
+TrainerSpells:AddTrans("deDE", "LID_BOOK_SOURCE_WORLDDROP", "Weltdrop / Auktionshaus")
 TrainerSpells:AddTrans("deDE", "LID_BOSS", "Boss")
 TrainerSpells:AddTrans("deDE", "LID_CANCEL", "Abbrechen")
 TrainerSpells:AddTrans("deDE", "LID_CLASSTRAINER", "Klassenausbilder")

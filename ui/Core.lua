@@ -680,12 +680,37 @@ local function GetLocalizedPassiveText(spellID)
     return _G.SPELL_PASSIVE or _G.PASSIVE or "Passive"
 end
 
+function TrainerSpells:GetBookItemName(book)
+    if not book then return nil end
+    local itemName = book.itemID and ((C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(book.itemID)) or (GetItemInfo and GetItemInfo(book.itemID)))
+    if not itemName and book.itemID and C_Item and C_Item.RequestLoadItemDataByID then
+        C_Item.RequestLoadItemDataByID(book.itemID)
+    end
+    return itemName or book.itemName or (book.itemID and tostring(book.itemID))
+end
+
+function TrainerSpells:FormatBookSource(book)
+    if not book then return nil end
+    if book.sourceKey then return TrainerSpells:Trans(book.sourceKey) end
+    local zoneName = (book.areaID and C_Map and C_Map.GetAreaInfo and C_Map.GetAreaInfo(book.areaID)) or book.zone
+    if book.npc and zoneName then return book.npc .. " (" .. zoneName .. ")" end
+    return book.npc or zoneName
+end
+
 function TrainerSpells:EntryMatchesSearch(entry, search)
     if not search or search == "" then return true end
     if entry.name and entry.name:lower():find(search, 1, true) then return true end
     if entry.level and tostring(entry.level):find(search, 1, true) then return true end
     if entry.levelReq and tostring(entry.levelReq):find(search, 1, true) then return true end
     if entry.source and entry.source:lower():find(search, 1, true) then return true end
+    if entry.bookItem then
+        local bookLabel = TrainerSpells:Trans("LID_BOOK")
+        if bookLabel and bookLabel:lower():find(search, 1, true) then return true end
+        local bookName = TrainerSpells:GetBookItemName(entry.bookItem)
+        if bookName and bookName:lower():find(search, 1, true) then return true end
+        local bookSource = TrainerSpells:FormatBookSource(entry.bookItem)
+        if bookSource and bookSource:lower():find(search, 1, true) then return true end
+    end
     for _, location in ipairs(entry.sourceLocations or {}) do
         if location.npcName and location.npcName:lower():find(search, 1, true) then return true end
         if location.questName and location.questName:lower():find(search, 1, true) then return true end
@@ -889,6 +914,12 @@ local function AddSpellTooltipExtra(tooltip, spellID)
 
         tooltip:AddLine(text, 1, 0.82, 0, true)
         if start and start.uiMapID then tooltip:AddLine(TrainerSpells:Trans("LID_LEFTCLICK_SETWAYPOINT"), 0.2, 1, 0.2) end
+    end
+    if extra.bookItem then
+        local bookName = TrainerSpells:GetBookItemName(extra.bookItem)
+        if bookName then tooltip:AddLine(bookName, 0.4, 0.8, 1, true) end
+        local bookSource = TrainerSpells:FormatBookSource(extra.bookItem)
+        if bookSource then tooltip:AddLine(TrainerSpells:Trans("LID_SOURCE") .. ": " .. bookSource, 0.9, 0.9, 0.9, true) end
     end
     if extra.source then tooltip:AddLine(TrainerSpells:Trans("LID_SOURCE") .. ": " .. extra.source, 0.9, 0.9, 0.9, true) end
     local classHint = extra.classReq and TrainerSpells.GetRecipeClassHint and TrainerSpells:GetRecipeClassHint(extra.classReq)
@@ -1754,6 +1785,8 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
             costFS:SetWidth(GetCostColumnWidth(costFS, elementData.costColumn, fontSize))
             if entry.questReward then
                 costFS:SetText("|cffffd100!|r")
+            elseif entry.bookItem then
+                costFS:SetText("|cff66ccff" .. TrainerSpells:Trans("LID_BOOK") .. "|r")
             elseif entry.baseCost ~= nil or (entry.cost and entry.cost > 0) then
                 local costColor = elementData.dimName and Colors.DIM_NAME or ((GetMoney() or 0) >= entry.cost and "|cffffffff" or "|cffff3333")
                 costFS:SetText(costColor .. TrainerSpells.Pricing.Text(entry.baseCost, entry.cost, entry.baseCostEstimated, costColor) .. "|r")
@@ -1845,6 +1878,7 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
                     classReq = entry.classReq,
                     questReward = entry.questReward,
                     questStart = entry.questStart,
+                    bookItem = entry.bookItem,
                     missingRequirements = entry.missingRequirements,
                 }
 
@@ -1866,6 +1900,12 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
                     GameTooltip:AddLine(TrainerSpells:Trans("LID_OWNGOLD") .. ": " .. GetMoneyString(GetMoney() or 0, true), 1, 1, 1)
                 end
 
+                if entry.bookItem then
+                    local bookName = TrainerSpells:GetBookItemName(entry.bookItem)
+                    if bookName then GameTooltip:AddLine(bookName, 0.4, 0.8, 1, true) end
+                    local bookSource = TrainerSpells:FormatBookSource(entry.bookItem)
+                    if bookSource then GameTooltip:AddLine(TrainerSpells:Trans("LID_SOURCE") .. ": " .. bookSource, 0.9, 0.9, 0.9, true) end
+                end
                 if entry.source then GameTooltip:AddLine(TrainerSpells:Trans("LID_SOURCE") .. ": " .. entry.source, 0.9, 0.9, 0.9, true) end
                 local classHint = entry.classReq and TrainerSpells.GetRecipeClassHint and TrainerSpells:GetRecipeClassHint(entry.classReq)
                 if classHint then GameTooltip:AddLine(classHint, 1, 1, 1, true) end

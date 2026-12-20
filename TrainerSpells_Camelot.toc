@@ -105,6 +105,7 @@ core\AutoRanks.lua
 
 ui\Core.lua
 data\forever\QuestSpells.lua
+data\BookSpells.lua
 ui\ClassData.lua
 ui\ClassList.lua
 ui\WeaponSkills.lua

@@ -103,6 +103,7 @@ core\AutoRanks.lua
 
 ui\Core.lua
 data\classicera\QuestSpells.lua
+data\BookSpells.lua
 ui\ClassData.lua
 ui\ClassList.lua
 ui\TrainerLocations.lua

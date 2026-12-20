@@ -66,9 +66,10 @@ function TrainerSpells:BuildClassViewItems(viewMode, searchText)
     local selectedClass = select(2, UnitClass("player"))
     local classData = selectedClass and TrainerSpells_Data and TrainerSpells_Data[selectedClass]
     local questSpells = TrainerSpells.QuestSpells and TrainerSpells.QuestSpells[selectedClass]
+    local bookSpells = TrainerSpells.BookSpells and TrainerSpells.BookSpells[selectedClass]
     local items = {}
-    if viewMode == "class" and (classData or questSpells) then
-        local groups = TrainerSpells:ClassifyEntries(classData or {}, searchText, selectedLevel, nil, nil, questSpells)
+    if viewMode == "class" and (classData or questSpells or bookSpells) then
+        local groups = TrainerSpells:ClassifyEntries(classData or {}, searchText, selectedLevel, nil, nil, questSpells, bookSpells)
         TrainerSpells:AppendGroupItems(items, groups, "")
     end
 
@@ -96,7 +97,7 @@ function TrainerSpells:BuildClassViewItems(viewMode, searchText)
     if #items == 0 then
         if viewMode == "weapons" or viewMode == "mounts" or viewMode == "trainers" or viewMode == "beasts" then
             TrainerSpells:AddHeaderItem(items, TrainerSpells:Trans("LID_NOENTRIES"), "|cffaaaaaa")
-        elseif not classData and not questSpells then
+        elseif not classData and not questSpells and not bookSpells then
             TrainerSpells:AddHeaderItem(items, TrainerSpells:Trans("LID_NODATAFORCLASS"):format(tostring(selectedClass)), "|cffff5555")
         else
             TrainerSpells:AddHeaderItem(items, TrainerSpells:Trans("LID_NOENTRIES"), "|cffaaaaaa")
@@ -113,7 +114,8 @@ function TrainerSpells:BuildClassViewItemsAsync(viewMode, searchText, callbacks)
     local selectedClass = select(2, UnitClass("player"))
     local classData = selectedClass and TrainerSpells_Data and TrainerSpells_Data[selectedClass]
     local questSpells = TrainerSpells.QuestSpells and TrainerSpells.QuestSpells[selectedClass]
-    if viewMode ~= "class" or (not classData and not questSpells) then
+    local bookSpells = TrainerSpells.BookSpells and TrainerSpells.BookSpells[selectedClass]
+    if viewMode ~= "class" or (not classData and not questSpells and not bookSpells) then
         callbacks.onComplete(self:BuildClassViewItems(viewMode, searchText))
         return
     end
@@ -136,7 +138,7 @@ function TrainerSpells:BuildClassViewItemsAsync(viewMode, searchText, callbacks)
         onComplete = function(groups)
             callbacks.onComplete(BuildFromGroups(groups, false))
         end,
-    })
+    }, bookSpells)
 end
 
 function TrainerSpells:IsClassViewVisible(view)

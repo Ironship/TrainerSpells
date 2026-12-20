@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("zhCN", "LID_BEASTS_TAMEABLEONLY", "我的等级可驯服
 TrainerSpells:AddTrans("zhCN", "LID_BEASTVIEW_DESC", "可驯服的宠物、它们的技能以及在哪里找到它们。")
 TrainerSpells:AddTrans("zhCN", "LID_BEAST_LEFTCLICK", "左键点击：详情和3D模型")
 TrainerSpells:AddTrans("zhCN", "LID_BEAST_RIGHTCLICK", "右键点击：设置路径点到最近的刷新点")
+TrainerSpells:AddTrans("zhCN", "LID_BOOK", "书籍")
+TrainerSpells:AddTrans("zhCN", "LID_BOOK_SOURCE_WORLDDROP", "世界掉落 / 拍卖行")
 TrainerSpells:AddTrans("zhCN", "LID_BOSS", "首领")
 TrainerSpells:AddTrans("zhCN", "LID_CANCEL", "取消")
 TrainerSpells:AddTrans("zhCN", "LID_CLASSTRAINER", "职业训练师")

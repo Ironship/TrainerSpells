@@ -25,6 +25,8 @@ TrainerSpells:AddTrans("esES", "LID_BEASTS_TAMEABLEONLY", "Domesticable a mi niv
 TrainerSpells:AddTrans("esES", "LID_BEASTVIEW_DESC", "Mascotas domesticables, sus habilidades y dónde encontrarlas.")
 TrainerSpells:AddTrans("esES", "LID_BEAST_LEFTCLICK", "Clic izquierdo: detalles y modelo 3D")
 TrainerSpells:AddTrans("esES", "LID_BEAST_RIGHTCLICK", "Clic derecho: punto de ruta a la aparición más cercana")
+TrainerSpells:AddTrans("esES", "LID_BOOK", "Libro")
+TrainerSpells:AddTrans("esES", "LID_BOOK_SOURCE_WORLDDROP", "Botín del mundo / Casa de subastas")
 TrainerSpells:AddTrans("esES", "LID_BOSS", "Jefe")
 TrainerSpells:AddTrans("esES", "LID_CANCEL", "Cancelar")
 TrainerSpells:AddTrans("esES", "LID_CLASSTRAINER", "Entrenador de clase")
