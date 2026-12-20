@@ -339,7 +339,7 @@ function TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKe
             AppendBuiltEntry(lvl, key, data, ctx, allEntries, knownMaxRank)
         end
     end
-    return allEntries, knownMaxRank
+    return allEntries, knownMaxRank, ctx.bookRanks
 end
 
 function TrainerSpells:CreateSpoilerFreeCheckbox(parent, settingKey, descKey, onToggle)
@@ -363,7 +363,7 @@ function TrainerSpells:CreateSpoilerFreeCheckbox(parent, settingKey, descKey, on
     return checkbox
 end
 
-local function FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey)
+local function FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey, bookRanks)
     local ignored, known, remaining = {}, {}, {}
     local spoilerLimit
     if professionKey then
@@ -373,8 +373,10 @@ local function FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLeve
     end
     local rankIgnoreStates = {}
     local knownRankless = {}
+    local entryBySpellID = {}
     if not professionKey then
         for _, entry in ipairs(allEntries) do
+            if entry.spellID then entryBySpellID[entry.spellID] = entry end
             if entry.directlyKnown and not entry.hasRealRank then knownRankless[entry.name] = true end
         end
     end
@@ -418,9 +420,21 @@ local function FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLeve
     end
 
     local available, missingTalents, future = {}, {}, {}
+    local reqCtx = talentNames and {
+        entryBySpellID = entryBySpellID,
+        knownMaxRank = knownMaxRank,
+        knownRankless = knownRankless,
+        bookRanks = bookRanks,
+    } or nil
     for _, entry in ipairs(remaining) do
-        local looksTalentGated = talentNames and ((talentNames[entry.name] and not learnedTalents[entry.name]) or TrainerSpells:RequiresUnknownTalent(entry, talentNames, learnedTalents))
-        if looksTalentGated then
+        local hasMissingReq, missingReqs
+        if reqCtx then
+            reqCtx.checkSpellReqs = entry.level <= selectedLevel
+            hasMissingReq, missingReqs = TrainerSpells:GetMissingRequirements(entry, talentNames, learnedTalents, reqCtx)
+        end
+
+        entry.missingRequirements = missingReqs
+        if hasMissingReq then
             table.insert(missingTalents, entry)
         elseif entry.level > selectedLevel then
             table.insert(future, entry)
@@ -461,10 +475,10 @@ local function FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLeve
 end
 
 function TrainerSpells:ClassifyEntries(dataTable, searchText, selectedLevel, skipTalentCheck, professionKey, questSpells)
-    local allEntries, knownMaxRank = TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKey)
+    local allEntries, knownMaxRank, bookRanks = TrainerSpells:BuildEntriesFromData(dataTable, questSpells, professionKey)
     local talentNames, learnedTalents
     if not skipTalentCheck then talentNames, learnedTalents = TrainerSpells:GetTalentNameSet() end
-    return FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey)
+    return FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey, bookRanks)
 end
 
 function TrainerSpells:ClassifyEntriesAsync(dataTable, searchText, selectedLevel, skipTalentCheck, professionKey, questSpells, callbacks)
@@ -489,7 +503,7 @@ function TrainerSpells:ClassifyEntriesAsync(dataTable, searchText, selectedLevel
             local item = work[i]
             AppendBuiltEntry(item[1], item[2], item[3], ctx, allEntries, knownMaxRank)
         end
-        callbacks.onComplete(FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey))
+        callbacks.onComplete(FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey, ctx.bookRanks))
         return
     end
 
@@ -509,7 +523,7 @@ function TrainerSpells:ClassifyEntriesAsync(dataTable, searchText, selectedLevel
         end
 
         if cursor > total then
-            callbacks.onComplete(FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey))
+            callbacks.onComplete(FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey, ctx.bookRanks))
             return
         end
 
@@ -517,7 +531,7 @@ function TrainerSpells:ClassifyEntriesAsync(dataTable, searchText, selectedLevel
         if callbacks.onProgress and (not sentFirst or (now - lastProgress) >= 0.12) then
             sentFirst = true
             lastProgress = now
-            callbacks.onProgress(FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey))
+            callbacks.onProgress(FinalizeGroups(allEntries, knownMaxRank, searchText, selectedLevel, talentNames, learnedTalents, professionKey, ctx.bookRanks))
         end
 
         C_Timer.After(0, Step)
@@ -547,7 +561,7 @@ function TrainerSpells:AppendGroupItems(items, groups, keyPrefix, labelPrefix, u
     end
 
     if #groups.missingTalents > 0 then
-        TrainerSpells:AddHeaderItem(items, TrainerSpells:Trans("LID_MISSINGREQUIREDTALENTS"), Colors.TALENT, showCost and TrainerSpells:SumCost(groups.missingTalents) or nil, keyPrefix .. "missingTalents", labelPrefix, #groups.missingTalents, headerDepth, countKind)
+        TrainerSpells:AddHeaderItem(items, TrainerSpells:Trans("LID_MISSINGREQUIREMENTS"), Colors.TALENT, showCost and TrainerSpells:SumCost(groups.missingTalents) or nil, keyPrefix .. "missingTalents", labelPrefix, #groups.missingTalents, headerDepth, countKind)
         if not TrainerSpells:IsGroupCollapsed(keyPrefix .. "missingTalents") then TrainerSpells:AddEntryItems(items, groups.missingTalents, Colors.TALENT, true, showCost, false, entryLevelLabel, headerDepth) end
     end
 

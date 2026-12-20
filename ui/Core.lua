@@ -608,6 +608,64 @@ local function GetLocalizedRankText(spellID, rankNum, hasRealRank)
     return nil
 end
 
+function TrainerSpells:GetMissingRequirements(entry, talentNames, learnedTalents, reqCtx)
+    local missing, seen
+    local bookRanks = reqCtx and reqCtx.bookRanks
+    local entryBySpellID = reqCtx and reqCtx.entryBySpellID
+    local knownMaxRank = reqCtx and reqCtx.knownMaxRank
+    local knownRankless = reqCtx and reqCtx.knownRankless
+    local checkSpellReqs = reqCtx and reqCtx.checkSpellReqs
+    local function IsSpellRequirementKnown(reqSpellID, reqName, reqEntry)
+        if TrainerSpells:IsPlayerSpellKnown(reqSpellID, bookRanks) then return true end
+        if reqEntry then
+            if reqEntry.directlyKnown then return true end
+            if reqEntry.hasRealRank then return reqEntry.rankNum <= (knownMaxRank and knownMaxRank[reqEntry.name] or 0) end
+            return knownRankless and knownRankless[reqEntry.name] == true
+        end
+        if not (bookRanks and bookRanks[reqName]) then return false end
+        local subtext = GetSpellSubtext and GetSpellSubtext(reqSpellID)
+        local reqRank = subtext and tonumber(subtext:match("%d+"))
+        return not reqRank or bookRanks[reqName] >= reqRank
+    end
+
+    local function FormatRequirement(reqSpellID, reqName, reqEntry)
+        if reqEntry then
+            if reqEntry.hasRealRank and reqEntry.rankNum then return reqName .. " (" .. (_G.RANK or "Rank") .. " " .. reqEntry.rankNum .. ")" end
+            return reqName
+        end
+        local subtext = GetSpellSubtext and GetSpellSubtext(reqSpellID)
+        if subtext and subtext:match("%d+") then return reqName .. " (" .. subtext .. ")" end
+        return reqName
+    end
+
+    local function AddMissing(label, keyName)
+        if not seen then missing, seen = {}, {} end
+        if seen[label] then return end
+        seen[label] = true
+        if keyName then seen[keyName] = true end
+        table.insert(missing, label)
+    end
+
+    for _, reqSpellID in ipairs(entry.requires or {}) do
+        local reqEntry = entryBySpellID and entryBySpellID[reqSpellID]
+        local reqName = (reqEntry and reqEntry.name) or TrainerSpells:GetSpellInfo(reqSpellID)
+        local isMissing = false
+        if reqName and talentNames and talentNames[reqName] then
+            isMissing = not learnedTalents[reqName] and not TrainerSpells:IsPlayerSpellKnown(reqSpellID, bookRanks)
+        elseif reqName and checkSpellReqs and reqName ~= entry.name then
+            isMissing = not IsSpellRequirementKnown(reqSpellID, reqName, reqEntry)
+        end
+
+        if isMissing then AddMissing(FormatRequirement(reqSpellID, reqName, reqEntry), reqName) end
+    end
+
+    if talentNames and talentNames[entry.name] and not learnedTalents[entry.name] and (not seen or not seen[entry.name]) then
+        AddMissing(entry.name)
+    end
+
+    return missing ~= nil, missing
+end
+
 local function GetLocalizedPassiveText(spellID)
     if not spellID then return nil end
     local passive
@@ -812,6 +870,7 @@ local function AddSpellTooltipExtra(tooltip, spellID)
     if not extra or tooltip ~= GameTooltip then return false end
     if TrainerSpells:IsSecret(spellID) then return false end
     if spellID ~= extra.spellID then return false end
+    if extra.missingRequirements and #extra.missingRequirements > 0 then tooltip:AddLine(TrainerSpells:Trans("LID_REQUIRES") .. ": " .. table.concat(extra.missingRequirements, ", "), 1, 0.2, 0.2, true) end
     if extra.showCost then
         local canAfford = not extra.cost or extra.cost == 0 or (GetMoney() or 0) >= extra.cost
         local costColor = canAfford and "|cffffffff" or "|cffff3333"
@@ -1786,6 +1845,7 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
                     classReq = entry.classReq,
                     questReward = entry.questReward,
                     questStart = entry.questStart,
+                    missingRequirements = entry.missingRequirements,
                 }
 
                 GameTooltip:SetSpellByID(entry.spellID)
@@ -1797,6 +1857,7 @@ function TrainerSpells:InitScrollRow(rowFrame, elementData, rowHeight)
                 pendingSpellTooltipExtra = nil
                 pendingItemTooltipExtra = nil
                 GameTooltip:SetText(entry.name)
+                if entry.missingRequirements and #entry.missingRequirements > 0 then GameTooltip:AddLine(TrainerSpells:Trans("LID_REQUIRES") .. ": " .. table.concat(entry.missingRequirements, ", "), 1, 0.2, 0.2, true) end
                 if showCost then
                     local canAfford = not entry.cost or entry.cost == 0 or (GetMoney() or 0) >= entry.cost
                     local costColor = canAfford and "|cffffffff" or "|cffff3333"

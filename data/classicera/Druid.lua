@@ -85,7 +85,7 @@ TrainerSpellsBuiltin.DRUID = TrainerSpellsBuiltin.DRUID or {
         [8927] = { cost = 5000, rank = 5, requires = {8927} },
         [8998] = { cost = 5000, rank = 1, requires = {768} },
         [9492] = { cost = 5000, rank = 2, requires = {9492} },
-        [16811] = { cost = 250, rank = 3, requires = {16689, 1062} },
+        [16811] = { cost = 250, rank = 3, requires = {16689, 5195} },
     },
     [30] = {
         [740] = { cost = 6000, rank = 1 },
@@ -130,7 +130,7 @@ TrainerSpellsBuiltin.DRUID = TrainerSpellsBuiltin.DRUID or {
         [8903] = { cost = 12000, rank = 7, requires = {5189} },
         [8955] = { cost = 12000, rank = 2, requires = {2908} },
         [8992] = { cost = 12000, rank = 3, requires = {5221} },
-        [16812] = { cost = 600, rank = 4, requires = {16689, 1062} },
+        [16812] = { cost = 600, rank = 4, requires = {16689, 5196} },
         [18657] = { cost = 12000, rank = 2, requires = {2637} },
     },
     [40] = {
@@ -180,7 +180,7 @@ TrainerSpellsBuiltin.DRUID = TrainerSpellsBuiltin.DRUID or {
         [9849] = { cost = 22000, rank = 4, requires = {3029} },
         [9852] = { cost = 22000, rank = 5, requires = {1062} },
         [9856] = { cost = 22000, rank = 7, requires = {8939} },
-        [16813] = { cost = 1100, rank = 5, requires = {16689, 1062} },
+        [16813] = { cost = 1100, rank = 5, requires = {16689, 9852} },
         [22828] = { cost = 22000, rank = 3 },
     },
     [50] = {
@@ -226,7 +226,7 @@ TrainerSpellsBuiltin.DRUID = TrainerSpellsBuiltin.DRUID or {
         [9867] = { cost = 32000, rank = 4 },
         [9876] = { cost = 32000, rank = 6, requires = {2912} },
         [9881] = { cost = 32000, rank = 7, requires = {6809} },
-        [17329] = { cost = 1600, rank = 6, requires = {16689, 1062} },
+        [17329] = { cost = 1600, rank = 6, requires = {16689, 9853} },
         [18658] = { cost = 32000, rank = 3, requires = {2637} },
     },
     [60] = {
