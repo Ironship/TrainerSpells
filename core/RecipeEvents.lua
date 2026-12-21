@@ -81,33 +81,77 @@ function RE.ComputeRecipeKey(data)
 	return RE.GetSourceTextKey(data.source) or false
 end
 
-function RE.TimeValue(info)
-	if type(info) ~= "table" then return nil end
-	local year, month, day = tonumber(info.year), tonumber(info.month), tonumber(info.monthDay)
-	if not year or not month or not day then return nil end
-
-	return ((year * 100 + month) * 100 + day) * 10000 + (tonumber(info.hour) or 0) * 100 + (tonumber(info.minute) or 0)
-end
-
-function RE.MatchHoliday(event)
-	local eventID = tonumber(event.eventID)
-	local title = type(event.title) == "string" and event.title or nil
-	for _, key in ipairs(RE.order) do
-		local holiday = RE.holidays[key]
-		if eventID and holiday.ids[eventID] then return key end
-		if title then
-			local name = TrainerSpells:Trans(holiday.label)
-			if name and name ~= "" and title:find(name, 1, true) then return key end
+function RE.IsSecret(...)
+	if issecretvalue == nil then return false end
+	for i = 1, select("#", ...) do
+		local value = select(i, ...)
+		if value ~= nil then
+			local ok, secret = pcall(issecretvalue, value)
+			if not ok or secret == true then return true end
 		end
 	end
 
-	return nil
+	return false
+end
+
+function RE.CanAccessTable(tbl)
+	if type(tbl) ~= "table" or RE.IsSecret(tbl) then return false end
+	if canaccesstable ~= nil then
+		local ok, accessible = pcall(canaccesstable, tbl)
+		if not ok or accessible ~= true then return false end
+	elseif issecrettable ~= nil then
+		local ok, secret = pcall(issecrettable, tbl)
+		if not ok or secret == true then return false end
+	end
+
+	return true
+end
+
+function RE.TimeValue(info)
+	if not RE.CanAccessTable(info) then return nil end
+	local rawYear, rawMonth, rawDay = info.year, info.month, info.monthDay
+	if RE.IsSecret(rawYear, rawMonth, rawDay) then return nil end
+	local year, month, day = tonumber(rawYear), tonumber(rawMonth), tonumber(rawDay)
+	if not year or not month or not day then return nil end
+	local rawHour, rawMinute = info.hour, info.minute
+	local hour = not RE.IsSecret(rawHour) and tonumber(rawHour) or 0
+	local minute = not RE.IsSecret(rawMinute) and tonumber(rawMinute) or 0
+
+	return ((year * 100 + month) * 100 + day) * 10000 + hour * 100 + minute
+end
+
+function RE.MatchHoliday(event)
+	if not RE.CanAccessTable(event) then return nil, event ~= nil end
+	local rawEventID = event.eventID
+	local eventIDSecret = RE.IsSecret(rawEventID)
+	local eventID = not eventIDSecret and tonumber(rawEventID) or nil
+	local rawTitle = event.title
+	local titleSecret = RE.IsSecret(rawTitle)
+	local title = not titleSecret and type(rawTitle) == "string" and rawTitle or nil
+	for _, key in ipairs(RE.order) do
+		local holiday = RE.holidays[key]
+		if eventID and holiday.ids[eventID] then return key, false end
+		if title then
+			local name = TrainerSpells:Trans(holiday.label)
+			if name and name ~= "" and title:find(name, 1, true) then return key, false end
+		end
+	end
+
+	return nil, eventIDSecret or titleSecret
 end
 
 function RE.GetNow()
 	if C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime then
 		local ok, now = pcall(C_DateAndTime.GetCurrentCalendarTime)
-		if ok and type(now) == "table" and now.year then return now end
+		if ok and RE.CanAccessTable(now) and not RE.IsSecret(now.year, now.month, now.monthDay) and type(now.year) == "number" and type(now.month) == "number" and type(now.monthDay) == "number" then
+			return {
+				year = now.year,
+				month = now.month,
+				monthDay = now.monthDay,
+				hour = not RE.IsSecret(now.hour) and type(now.hour) == "number" and now.hour or 0,
+				minute = not RE.IsSecret(now.minute) and type(now.minute) == "number" and now.minute or 0,
+			}
+		end
 	end
 
 	local stamp = date("*t")
@@ -115,13 +159,27 @@ function RE.GetNow()
 	return {year = stamp.year, month = stamp.month, monthDay = stamp.day, hour = stamp.hour, minute = stamp.min}
 end
 
+function RE.InspectCalendarEvent(event, nowValue, active)
+	if not RE.CanAccessTable(event) then return event ~= nil end
+	local calType = event.calendarType
+	if RE.IsSecret(calType) then return true end
+	if calType ~= "HOLIDAY" then return false end
+	local key, restricted = RE.MatchHoliday(event)
+	if not key then return restricted end
+	local startValue, endValue = RE.TimeValue(event.startTime), RE.TimeValue(event.endTime)
+	if (not startValue or nowValue >= startValue) and (not endValue or nowValue <= endValue) then active[key] = true end
+
+	return false
+end
+
 function RE.ScanCalendar(now)
 	if not (C_Calendar and C_Calendar.GetMonthInfo and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent) then return nil end
+	if not RE.CanAccessTable(now) or RE.IsSecret(now.year, now.month, now.monthDay) or type(now.year) ~= "number" or type(now.month) ~= "number" or type(now.monthDay) ~= "number" then return nil end
 	local okInfo, info = pcall(C_Calendar.GetMonthInfo, 0)
-	if not okInfo or type(info) ~= "table" or not info.year or not info.month then return nil end
+	if not okInfo or not RE.CanAccessTable(info) or RE.IsSecret(info.year, info.month) or type(info.year) ~= "number" or type(info.month) ~= "number" then return nil end
 	local offset = (now.year - info.year) * 12 + (now.month - info.month)
 	local okCount, count = pcall(C_Calendar.GetNumDayEvents, offset, now.monthDay)
-	if not okCount or type(count) ~= "number" then return nil end
+	if not okCount or RE.IsSecret(count) or type(count) ~= "number" then return nil end
 	if count == 0 and not RE.calendarReady then return nil end
 	local active = {}
 	for key in pairs(RE.holidays) do
@@ -130,13 +188,20 @@ function RE.ScanCalendar(now)
 
 	local nowValue = RE.TimeValue(now)
 	if not nowValue then return nil end
+	local sawRestricted = false
 	for index = 1, count do
 		local okEvent, event = pcall(C_Calendar.GetDayEvent, offset, now.monthDay, index)
-		if okEvent and type(event) == "table" and event.calendarType == "HOLIDAY" then
-			local key = RE.MatchHoliday(event)
-			if key then
-				local startValue, endValue = RE.TimeValue(event.startTime), RE.TimeValue(event.endTime)
-				if (not startValue or nowValue >= startValue) and (not endValue or nowValue <= endValue) then active[key] = true end
+		if okEvent and RE.InspectCalendarEvent(event, nowValue, active) then sawRestricted = true end
+	end
+
+	if sawRestricted then
+		for key, holiday in pairs(RE.holidays) do
+			if not active[key] then
+				if holiday.fixed then
+					active[key] = RE.IsInFixedWindow(holiday.fixed, now)
+				else
+					active[key] = "unknown"
+				end
 			end
 		end
 	end
