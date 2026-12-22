@@ -1734,7 +1734,7 @@ function TrainerSpells:CreateCompendiumListView(host, entries, mode, rowHeight, 
     function view:ApplyVisibility()
         self:LayoutTabs()
         self:EnsureVisibleMode()
-        if host:IsShown() then self:Refresh() end
+        if host:IsVisible() then self:Refresh() end
     end
     function view:TranslateTitle(text)
         if type(text) == "string" and text:find("LID_", 1, true) == 1 then return TrainerSpells:Trans(text) end
@@ -1819,7 +1819,7 @@ function TrainerSpells:CreateCompendiumListView(host, entries, mode, rowHeight, 
     function view:Refresh()
         self.refreshQueued = nil
         self:UpdateHeaderAndLayout()
-        if not host:IsShown() then return end
+        if not host:IsVisible() then return end
         local token = (self.scrollBox.tsBuildToken or 0) + 1
         self.scrollBox.tsBuildToken = token
         TrainerSpells:CancelScrollBoxLoad(self.scrollBox)
@@ -1830,7 +1830,7 @@ function TrainerSpells:CreateCompendiumListView(host, entries, mode, rowHeight, 
         if self.BuildItemsAsync then
             self:BuildItemsAsync({
                 isCancelled = function()
-                    return self.scrollBox.tsBuildToken ~= token or not host:IsShown()
+                    return self.scrollBox.tsBuildToken ~= token or not host:IsVisible()
                 end,
                 onComplete = function(items)
                     TrainerSpells:SetScrollBoxItems(self.scrollBox, items, opts)
@@ -1850,7 +1850,7 @@ function TrainerSpells:CreateCompendiumListView(host, entries, mode, rowHeight, 
         self.refreshQueued = true
         C_Timer.After(0, function()
             self.refreshQueued = nil
-            if host:IsShown() then self:Refresh() end
+            if host:IsVisible() then self:Refresh() end
         end)
     end
     host:HookScript("OnHide", function()
@@ -1866,8 +1866,8 @@ function TrainerSpells:CreateCompendiumListView(host, entries, mode, rowHeight, 
     host:RegisterEvent("PLAYER_LEVEL_UP")
     host:RegisterEvent("SPELLS_CHANGED")
     host:RegisterEvent("PLAYER_MONEY")
-    if TrainerSpells.TrainerLocations then TrainerSpells.TrainerLocations.AddResolveListener(function() if host:IsShown() then view:Refresh() end end) end
-    host:SetScript("OnEvent", function() if host:IsShown() then view:Refresh() end end)
+    if TrainerSpells.TrainerLocations then TrainerSpells.TrainerLocations.AddResolveListener(function() if host:IsVisible() then view:Refresh() end end) end
+    host:SetScript("OnEvent", function() if host:IsVisible() then view:Refresh() end end)
     return view
 end
 

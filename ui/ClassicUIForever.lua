@@ -36,13 +36,17 @@ end
 
 function integration:Close()
     self.active = nil
-    for _, group in ipairs(self.groups) do group.panel:Hide() end
+    for _, group in ipairs(self.groups) do
+        if group.panel:IsShown() and not (InCombatLockdown() and group.panel.IsProtected and group.panel:IsProtected()) then
+            group.panel:Hide()
+        end
+    end
     for _, tab in ipairs(self.tabs or {}) do tab.selected:Hide() end
     self:ReleaseNativeMouse()
 end
 
 function integration:Open(group, mode)
-    if InCombatLockdown() then return end
+    if InCombatLockdown() or self.inCombat then return end
     self:Close()
     self.active = group
     if self.book.Search then self.book.Search:ClearFocus() end
@@ -68,8 +72,8 @@ function integration:CreateGroup(key, create, label, icon)
     panel:SetFrameStrata("DIALOG")
     panel:SetFixedFrameStrata(true)
     panel:SetFixedFrameLevel(true)
-    panel:SetPropagateMouseClicks(false)
-    panel:SetPropagateMouseMotion(false)
+    if panel.SetPropagateMouseClicks and not InCombatLockdown() then panel:SetPropagateMouseClicks(false) end
+    if panel.SetPropagateMouseMotion and not InCombatLockdown() then panel:SetPropagateMouseMotion(false) end
     panel:RegisterForClicks("AnyUp", "AnyDown")
     panel:SetScript("OnClick", function() end)
     panel.trainerSpellsClassicPanel = true
@@ -155,14 +159,26 @@ function integration:CreateGroup(key, create, label, icon)
     end
 end
 
+local function BlockMousePassthroughChildren(self, ...)
+    for index = 1, select("#", ...) do
+        self:BlockMousePassthrough(select(index, ...))
+    end
+end
+
 function integration:BlockMousePassthrough(frame)
-    frame:SetPropagateMouseClicks(false)
-    frame:SetPropagateMouseMotion(false)
-    for _, child in ipairs({frame:GetChildren()}) do self:BlockMousePassthrough(child) end
+    if not frame or InCombatLockdown() or self.inCombat then return end
+    if frame.IsForbidden and frame:IsForbidden() then return end
+    if frame.SetPropagateMouseClicks and (not frame.CanPropagateMouseClicks or frame:CanPropagateMouseClicks()) then
+        frame:SetPropagateMouseClicks(false)
+    end
+    if frame.SetPropagateMouseMotion and (not frame.CanPropagateMouseMotion or frame:CanPropagateMouseMotion()) then
+        frame:SetPropagateMouseMotion(false)
+    end
+    if frame.GetChildren then BlockMousePassthroughChildren(self, frame:GetChildren()) end
 end
 
 function integration:LayoutContent(group)
-    if group.layingOut then return end
+    if group.layingOut or not group.panel:IsShown() then return end
     local panel, host, view = group.panel, group.host, group.view
     local width = panel:GetWidth()
     if not width or width <= 0 then return end
@@ -218,7 +234,7 @@ function integration:Layout()
     if not self.book or not TrainerSpells.SettingsReady then return end
     local visible = {}
     for _, group in ipairs(self.groups) do
-        self:LayoutContent(group)
+        if group.panel:IsShown() then self:LayoutContent(group) end
         local enabled = TrainerSpells:IsTabEnabled(group.key) and (not self.professionHost or TrainerSpells:IsClassicUIForeverProfessions())
         local split = TrainerSpells:GetTabLayout(group.key == "spellbook" and "spellbookLayout" or "professionLayout") == "tabs"
         local count = 0
@@ -227,7 +243,7 @@ function integration:Layout()
             local tab = group.tabs[index]
             local shown = enabled and count > 0 and ((index == 0 and not split) or (index > 0 and split and group.view:IsEntryVisible(index)))
             tab:SetShown(shown)
-            tab:SetEnabled(not InCombatLockdown())
+            tab:SetEnabled(not InCombatLockdown() and not self.inCombat)
             tab:SetTabSelected(self.active == group and (index == 0 or tab.mode == group.view.mode))
             if shown then table.insert(visible, tab) end
             if index > 0 then group.view.tabs[index]:SetShown(not split and group.view:IsEntryVisible(index)) end
@@ -281,7 +297,7 @@ end
 function integration:BlockNativeMouse()
     local clicks = self.book and self.book.Clicks
     local panel = self.active and self.active.panel
-    if not clicks or not panel or not panel:IsShown() or InCombatLockdown() then return end
+    if not clicks or not panel or not panel:IsShown() or InCombatLockdown() or self.inCombat then return end
     local pl, pb, pw, ph = panel:GetRect()
     if not pl then return end
     local ps = panel:GetEffectiveScale()
@@ -330,7 +346,7 @@ function integration:BindViews()
     for _, name in ipairs({"TrainerSpells_Refresh", "TrainerSpells_ProfessionRefresh"}) do
         hooksecurefunc(name, function()
             for _, group in ipairs(self.groups) do
-                if group.panel:IsShown() then group.view:Refresh() end
+                if group.panel:IsVisible() then group.view:Refresh() end
             end
         end)
     end
@@ -338,7 +354,7 @@ function integration:BindViews()
 end
 
 function integration:InstallProfessions()
-    if self.professions or InCombatLockdown() or not TrainerSpells.SettingsReady or not TrainerSpells:IsClassicUIForeverProfessions() then return end
+    if self.professions or InCombatLockdown() or self.inCombat or not TrainerSpells.SettingsReady or not TrainerSpells:IsClassicUIForeverProfessions() then return end
     local book = ProfessionsFrame
     if not book or not book.BookPage or not book.rightProfessionTabs then return end
     local controller = setmetatable({book = book, groups = {}, tabs = {}, professionHost = true}, {__index = integration})
@@ -369,7 +385,7 @@ end
 
 function integration:Install()
     self:InstallProfessions()
-    if self.book or InCombatLockdown() or not ForeverClassicUISpellBook or not TrainerSpells.SettingsReady then return end
+    if self.book or InCombatLockdown() or self.inCombat or not ForeverClassicUISpellBook or not TrainerSpells.SettingsReady then return end
     self.book = ForeverClassicUISpellBook
     self.tabs = {}
     if TrainerSpells:HasClassTrainers() then self:CreateGroup("spellbook", TrainerSpells.CreateCompendiumClass, "TrainerSpells", 133743) end
@@ -397,8 +413,13 @@ integration.loader:RegisterEvent("PLAYER_REGEN_DISABLED")
 integration.loader:RegisterEvent("PLAYER_REGEN_ENABLED")
 integration.loader:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
+        integration.inCombat = true
+        if integration.professions then integration.professions.inCombat = true end
         integration:Close()
         if integration.professions then integration.professions:Close() end
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        integration.inCombat = nil
+        if integration.professions then integration.professions.inCombat = nil end
     end
     integration:Install()
     if event == "PLAYER_REGEN_ENABLED" and not integration.active then integration:ReleaseNativeMouse() end
