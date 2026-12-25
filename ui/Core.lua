@@ -360,12 +360,17 @@ function TrainerSpells.SecureMapClick.Place(overlay)
     local left, bottom, width, height = target:GetLeft(), target:GetBottom(), target:GetWidth(), target:GetHeight()
     if not (left and bottom and width and height) or width <= 0 or height <= 0 then return false end
     local scale = target:GetEffectiveScale() / overlay:GetEffectiveScale()
-    local key = ("%.2f:%.2f:%.2f:%.2f"):format(left * scale, bottom * scale, width * scale, height * scale)
-    if overlay.placed == key then return true end
-    overlay.placed = key
+    local sl, sb, sw, sh = left * scale, bottom * scale, width * scale, height * scale
+    local ql = math.floor(sl * 100 + 0.5)
+    local qb = math.floor(sb * 100 + 0.5)
+    local qw = math.floor(sw * 100 + 0.5)
+    local qh = math.floor(sh * 100 + 0.5)
+    if overlay.placed and overlay.placedL == ql and overlay.placedB == qb and overlay.placedW == qw and overlay.placedH == qh then return true end
+    overlay.placed = true
+    overlay.placedL, overlay.placedB, overlay.placedW, overlay.placedH = ql, qb, qw, qh
     overlay:ClearAllPoints()
-    overlay:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", left * scale, bottom * scale)
-    overlay:SetSize(width * scale, height * scale)
+    overlay:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", sl, sb)
+    overlay:SetSize(sw, sh)
     return true
 end
 

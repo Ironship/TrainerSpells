@@ -2067,6 +2067,21 @@ local function GetProfessionsActiveTabs()
     return tabs
 end
 
+local function GetProfessionsActiveTabBounds()
+    if IsProfessionsTabsLayout() then
+        local firstTab, lastTab
+        for _, view in ipairs(PROFESSION_ALL_VIEWS) do
+            local tab = professionsViewTabs[view.mode]
+            if tab and IsProfessionViewEnabled(view.mode) then
+                if not firstTab then firstTab = tab end
+                lastTab = tab
+            end
+        end
+        return firstTab, lastTab
+    end
+    return professionsModeTabs.addon, professionsModeTabs.addon
+end
+
 local function UpdateProfessionsTabsCombatState()
     local locked = IsProfessionsCombatLocked()
     for _, list in ipairs({professionsModeTabs, professionsViewTabs}) do
@@ -2387,6 +2402,7 @@ local function CloseProfessionsFrameView()
     RestoreProfessionsFramePage()
     professionsClosePending = false
     professionsModeActive = false
+    professionSubTabs.UnhookForeignSideTabs()
     professionPicker.SetHeaderActive(false)
     professionFrame:Hide()
     for _, tab in pairs(professionsModeTabs) do
@@ -2420,7 +2436,11 @@ end
 
 professionSubTabs.foreignClickWatcher = CreateFrame("Frame")
 professionSubTabs.foreignClickWatcher:SetScript("OnEvent", function(_, event, button)
-    if button ~= "LeftButton" or not professionsModeActive then return end
+    if not professionsModeActive then
+        professionSubTabs.UnhookForeignSideTabs()
+        return
+    end
+    if button ~= "LeftButton" then return end
     local foci = GetMouseFoci and GetMouseFoci() or {GetMouseFocus and GetMouseFocus()}
     local check = event == "GLOBAL_MOUSE_DOWN" and professionSubTabs.IsForeignSideTabClick or professionSubTabs.IsForeignControl
     for _, focus in ipairs(foci) do
@@ -2434,6 +2454,11 @@ end)
 function professionSubTabs.HookForeignSideTabs()
     professionSubTabs.foreignClickWatcher:RegisterEvent("GLOBAL_MOUSE_DOWN")
     professionSubTabs.foreignClickWatcher:RegisterEvent("GLOBAL_MOUSE_UP")
+end
+
+function professionSubTabs.UnhookForeignSideTabs()
+    professionSubTabs.foreignClickWatcher:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    professionSubTabs.foreignClickWatcher:UnregisterEvent("GLOBAL_MOUSE_UP")
 end
 
 local professionsCombatWatcher = CreateFrame("Frame")
@@ -2626,14 +2651,20 @@ local function InstallProfessionsFrameShoulderTabs()
     end)
 
     driver:SetScript("OnUpdate", function()
+        if not indicators:IsVisible() then
+            if leftBound then UpdateLeftBinding(false) end
+            rightHeld = false
+            previousIndex = nil
+            return
+        end
+
         local down = IsKeyDown("PADRSHOULDER") and true or false
         local pressed = down and not rightHeld
         rightHeld = down
         local indexBefore = previousIndex
         previousIndex = indicators.currentIndex
-        local activeTabs = GetProfessionsActiveTabs()
-        local firstTab, lastTab = activeTabs[1], activeTabs[#activeTabs]
-        local visible = firstTab and firstTab:IsShown() and indicators:IsVisible()
+        local firstTab, lastTab = GetProfessionsActiveTabBounds()
+        local visible = firstTab and firstTab:IsShown()
         UpdateLeftBinding(visible and professionsModeActive)
         if not visible then return end
         local rightButton = indicators.RightTabButton

@@ -1,9 +1,24 @@
 local _, TrainerSpells = ...
 if C_NamePlate == nil or C_NamePlate.GetNamePlateForUnit == nil then return end
 local DEFAULT_RECIPE_ICON = "Interface\\Icons\\INV_Scroll_03"
+local ACTIVE_EVENTS = {
+    "NAME_PLATE_UNIT_ADDED",
+    "NAME_PLATE_UNIT_REMOVED",
+    "SKILL_LINES_CHANGED",
+    "LEARNED_SPELL_IN_SKILL_LINE",
+    "LEARNED_SPELL_IN_TAB",
+    "NEW_RECIPE_LEARNED",
+    "TRADE_SKILL_SHOW",
+    "TRADE_SKILL_UPDATE",
+    "SPELLS_CHANGED",
+}
+local frame = CreateFrame("Frame")
 local RN = {
     containers = setmetatable({}, {__mode = "k"}),
     units = {},
+    visibleUnits = {},
+    eventsRegistered = false,
+    healthRegistered = false,
     byNpc = nil,
     indexFaction = nil,
     indexRace = nil,
@@ -242,9 +257,92 @@ function RN.Layout(container, plate, icon)
     end
 end
 
+function RN.SyncHealthEvent()
+    local wantHealth = RN.eventsRegistered and next(RN.visibleUnits) ~= nil
+    if wantHealth == RN.healthRegistered then return end
+    RN.healthRegistered = wantHealth
+    if wantHealth then
+        pcall(frame.RegisterEvent, frame, "UNIT_HEALTH")
+    else
+        pcall(frame.UnregisterEvent, frame, "UNIT_HEALTH")
+    end
+end
+
+function RN.ScanExistingNameplates()
+    local found = false
+    local empty = false
+    if C_NamePlate.GetNamePlates then
+        local ok, plates = pcall(C_NamePlate.GetNamePlates)
+        if ok and type(plates) == "table" then
+            if #plates == 0 then
+                empty = true
+            else
+                for _, plate in ipairs(plates) do
+                    if plate ~= nil and not plate:IsForbidden() then
+                        local unit = plate.namePlateUnitToken
+                        if not unit and plate.UnitFrame and not plate.UnitFrame:IsForbidden() then
+                            unit = plate.UnitFrame.unit
+                        end
+                        if type(unit) == "string" and not RN.IsSecret(unit) then
+                            RN.units[unit] = true
+                            found = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if not found and not empty then
+        for i = 1, 40 do
+            local unit = "nameplate" .. i
+            if C_NamePlate.GetNamePlateForUnit(unit) ~= nil then
+                RN.units[unit] = true
+            end
+        end
+    end
+end
+
+function RN.HideAll()
+    for _, container in pairs(RN.containers) do
+        container:Hide()
+    end
+
+    wipe(RN.units)
+    wipe(RN.visibleUnits)
+    RN.SyncHealthEvent()
+end
+
+function RN.SyncEvents()
+    local enabled = RN.IsEnabled()
+    if enabled == RN.eventsRegistered then return enabled end
+    RN.eventsRegistered = enabled
+    if enabled then
+        for _, event in ipairs(ACTIVE_EVENTS) do
+            pcall(frame.RegisterEvent, frame, event)
+        end
+
+        RN.ScanExistingNameplates()
+    else
+        frame:UnregisterAllEvents()
+        pcall(frame.RegisterEvent, frame, "PLAYER_ENTERING_WORLD")
+        RN.healthRegistered = false
+        RN.HideAll()
+    end
+
+    return enabled
+end
+
 function RN.UpdateUnit(unit)
     local plate = C_NamePlate.GetNamePlateForUnit(unit)
-    if plate == nil or plate:IsForbidden() then return end
+    if plate == nil or plate:IsForbidden() then
+        if RN.visibleUnits[unit] then
+            RN.visibleUnits[unit] = nil
+            RN.SyncHealthEvent()
+        end
+
+        return
+    end
     local icon = nil
     if RN.IsEnabled() and RN.Plain(UnitIsPlayer, unit) == false and not RN.Plain(UnitIsDead, unit) then
         local npcID = RN.GetNpcID(unit)
@@ -254,6 +352,10 @@ function RN.UpdateUnit(unit)
     local container = RN.containers[plate]
     if icon == nil then
         if container ~= nil then container:Hide() end
+        if RN.visibleUnits[unit] then
+            RN.visibleUnits[unit] = nil
+            RN.SyncHealthEvent()
+        end
 
         return
     end
@@ -261,16 +363,25 @@ function RN.UpdateUnit(unit)
     container = RN.GetContainer(plate)
     RN.Layout(container, plate, icon)
     container:Show()
+    if not RN.visibleUnits[unit] then
+        RN.visibleUnits[unit] = true
+        RN.SyncHealthEvent()
+    end
 end
 
 function RN.HideUnit(unit)
     local plate = C_NamePlate.GetNamePlateForUnit(unit)
     local container = plate and RN.containers[plate]
     if container ~= nil then container:Hide() end
+    if RN.visibleUnits[unit] then
+        RN.visibleUnits[unit] = nil
+        RN.SyncHealthEvent()
+    end
 end
 
 function RN.UpdateAll()
     RN.pending = false
+    if not RN.IsEnabled() then return end
     for unit in pairs(RN.units) do
         RN.UpdateUnit(unit)
     end
@@ -287,14 +398,12 @@ function RN.ScheduleUpdate()
 end
 
 function TrainerSpells:RefreshRecipeNameplates()
+    if not RN.SyncEvents() then return end
     RN.ownedDirty = true
     RN.ScheduleUpdate()
 end
 
-local frame = CreateFrame("Frame")
-for _, event in ipairs({"NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "UNIT_HEALTH", "PLAYER_ENTERING_WORLD", "SKILL_LINES_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "LEARNED_SPELL_IN_TAB", "NEW_RECIPE_LEARNED", "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "SPELLS_CHANGED"}) do
-    pcall(frame.RegisterEvent, frame, event)
-end
+pcall(frame.RegisterEvent, frame, "PLAYER_ENTERING_WORLD")
 
 frame:SetScript("OnEvent", function(_, event, unit)
     if event == "NAME_PLATE_UNIT_ADDED" then
@@ -304,7 +413,7 @@ frame:SetScript("OnEvent", function(_, event, unit)
         RN.units[unit] = nil
         RN.HideUnit(unit)
     elseif event == "UNIT_HEALTH" then
-        if RN.units[unit] and RN.Plain(UnitIsDead, unit) then RN.HideUnit(unit) end
+        if RN.visibleUnits[unit] and RN.Plain(UnitIsDead, unit) then RN.HideUnit(unit) end
     else
         TrainerSpells:RefreshRecipeNameplates()
     end

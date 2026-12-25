@@ -303,11 +303,13 @@ local function InstallTrainerSelectionList(trainer)
         return entry and entry.status == "available" and entry.cost and entry.cost <= GetMoney()
     end
 
+    local function UpdateRowSelection(row)
+        row.selectedTex:SetShown(row:GetElementData() == selected)
+    end
+
     local function UpdateSelection()
         learn:SetEnabled(not batch and not pendingPurchase and not not CanLearn(selected))
-        scroll:ForEachFrame(function(row)
-            row.selectedTex:SetShown(row:GetElementData() == selected)
-        end)
+        scroll:ForEachFrame(UpdateRowSelection)
     end
 
     local view = CreateScrollBoxListLinearView()
@@ -565,6 +567,39 @@ local function InstallScrollBoxTrainerFilter()
     local dimmedRows = setmetatable({}, {__mode = "k"})
     local provider, cachedSpellIDs, resolvedSpellIDs, professionKey
 
+    local function RefreshRow(row, node)
+        node = node or row:GetElementData()
+        local data = node and (node.GetData and node:GetData() or node.data or node)
+        local index = data and data.skillIndex
+        local ignored = false
+        if index and row ~= trainer.skillStepButton and not TrainerSpells_Character.showIgnoredInTrainer then
+            local name, subText, serviceType = TrainerSpells:GetTrainerServiceInfo(index)
+            if name and serviceType ~= "header" then
+                local spellID = resolvedSpellIDs[index]
+                if spellID == nil then
+                    spellID = TrainerSpells:GetSpellIDForService(index, true)
+                    local rank = subText and tonumber(subText:match("%d+")) or 0
+                    if not spellID and cachedSpellIDs[name] then spellID = cachedSpellIDs[name][rank] end
+                    resolvedSpellIDs[index] = spellID or false
+                end
+
+                if professionKey then
+                    ignored = TrainerSpells_IsProfessionSpellIgnored(spellID, professionKey)
+                else
+                    ignored = TrainerSpells_IsIgnored(spellID, name)
+                end
+            end
+        end
+
+        if ignored then
+            dimmedRows[row] = true
+            row:SetAlpha(0.25)
+        elseif dimmedRows[row] then
+            dimmedRows[row] = nil
+            row:SetAlpha(1)
+        end
+    end
+
     local function RefreshRows()
         if not trainer:IsShown() then return end
         local currentProvider = scrollBox:GetDataProvider()
@@ -575,38 +610,7 @@ local function InstallScrollBoxTrainerFilter()
             professionKey = IsTradeskillTrainer and IsTradeskillTrainer() and TrainerSpells:DetectTrainerProfession()
         end
 
-        scrollBox:ForEachFrame(function(row, node)
-            node = node or row:GetElementData()
-            local data = node and (node.GetData and node:GetData() or node.data or node)
-            local index = data and data.skillIndex
-            local ignored = false
-            if index and row ~= trainer.skillStepButton and not TrainerSpells_Character.showIgnoredInTrainer then
-                local name, subText, serviceType = TrainerSpells:GetTrainerServiceInfo(index)
-                if name and serviceType ~= "header" then
-                    local spellID = resolvedSpellIDs[index]
-                    if spellID == nil then
-                        spellID = TrainerSpells:GetSpellIDForService(index, true)
-                        local rank = subText and tonumber(subText:match("%d+")) or 0
-                        if not spellID and cachedSpellIDs[name] then spellID = cachedSpellIDs[name][rank] end
-                        resolvedSpellIDs[index] = spellID or false
-                    end
-
-                    if professionKey then
-                        ignored = TrainerSpells_IsProfessionSpellIgnored(spellID, professionKey)
-                    else
-                        ignored = TrainerSpells_IsIgnored(spellID, name)
-                    end
-                end
-            end
-
-            if ignored then
-                dimmedRows[row] = true
-                row:SetAlpha(0.25)
-            elseif dimmedRows[row] then
-                dimmedRows[row] = nil
-                row:SetAlpha(1)
-            end
-        end)
+        scrollBox:ForEachFrame(RefreshRow)
     end
 
     local refreshSelectionList = InstallTrainerSelectionList(trainer)
@@ -630,6 +634,14 @@ local function InstallScrollBoxTrainerFilter()
         if elapsed < 0.1 then return end
         elapsed = 0
         RefreshRows()
+    end)
+    driver:SetShown(trainer:IsShown())
+    trainer:HookScript("OnShow", function()
+        elapsed = 0
+        driver:Show()
+    end)
+    trainer:HookScript("OnHide", function()
+        driver:Hide()
     end)
     RefreshRows()
     return true

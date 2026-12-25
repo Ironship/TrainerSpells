@@ -1,3 +1,4 @@
+if UnitClass and select(2, UnitClass("player")) ~= "HUNTER" then return end
 TrainerSpellsHunterBeasts = {
     teacherSource = "petopia",
     families = {

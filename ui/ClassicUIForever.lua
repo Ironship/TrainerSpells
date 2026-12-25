@@ -406,12 +406,31 @@ function integration:Install()
     self:BindViews()
 end
 
+local CLASSIC_UI_MAX_POLLS = 20
+
+local function EnsureClassicUICombatEvents(loader)
+    if integration.combatEventsRegistered then return end
+    integration.combatEventsRegistered = true
+    loader:RegisterEvent("PLAYER_REGEN_DISABLED")
+    loader:RegisterEvent("PLAYER_REGEN_ENABLED")
+end
+
+local function UpdateClassicUILoaderEvents(loader)
+    if integration.book and (integration.professions or not TrainerSpells:IsClassicUIForeverProfessions()) then
+        loader:UnregisterEvent("ADDON_LOADED")
+    end
+end
+
 integration.loader = CreateFrame("Frame")
 integration.loader:RegisterEvent("PLAYER_LOGIN")
 integration.loader:RegisterEvent("ADDON_LOADED")
-integration.loader:RegisterEvent("PLAYER_REGEN_DISABLED")
-integration.loader:RegisterEvent("PLAYER_REGEN_ENABLED")
-integration.loader:SetScript("OnEvent", function(_, event)
+integration.loader:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_LOGIN" then
+        self:UnregisterEvent("PLAYER_LOGIN")
+    elseif event == "ADDON_LOADED" and not C_AddOns.IsAddOnLoaded("ClassicUIForever") then
+        return
+    end
+
     if event == "PLAYER_REGEN_DISABLED" then
         integration.inCombat = true
         if integration.professions then integration.professions.inCombat = true end
@@ -421,14 +440,26 @@ integration.loader:SetScript("OnEvent", function(_, event)
         integration.inCombat = nil
         if integration.professions then integration.professions.inCombat = nil end
     end
+
+    if not C_AddOns.IsAddOnLoaded("ClassicUIForever") then return end
+    EnsureClassicUICombatEvents(self)
     integration:Install()
     if event == "PLAYER_REGEN_ENABLED" and not integration.active then integration:ReleaseNativeMouse() end
     integration:Layout()
     if integration.professions then integration.professions:Layout() end
-    if not integration.book and C_AddOns.IsAddOnLoaded("ClassicUIForever") and not integration.timer then
+    UpdateClassicUILoaderEvents(self)
+
+    if not integration.book and not integration.timer and not integration.pollExhausted then
+        local ticks = 0
         integration.timer = C_Timer.NewTicker(0.5, function(timer)
+            ticks = ticks + 1
             integration:Install()
-            if integration.book then timer:Cancel(); integration.timer = nil end
+            UpdateClassicUILoaderEvents(self)
+            if integration.book or ticks >= CLASSIC_UI_MAX_POLLS then
+                timer:Cancel()
+                integration.timer = nil
+                if not integration.book then integration.pollExhausted = true end
+            end
         end)
     end
 end)
